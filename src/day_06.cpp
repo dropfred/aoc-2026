@@ -109,7 +109,7 @@ namespace
 
     int part_1(std::string const & puzzle)
     {
-        auto connections {get_connections(puzzle)};
+        auto connections = get_connections(puzzle);
         auto size = std::size_t(std::sqrt(connections.size()));
         Grid<int> grid {size, size};
         std::set<int> placed {};
