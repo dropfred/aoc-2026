@@ -14,6 +14,8 @@ def part_1(puzzle):
     return n
 
 # TODO KO
+# https://github.com/edrumm/advent-of-code-2026/blob/master/day3/day3_pt1.py
+# https://github.com/edrumm/advent-of-code-2026/blob/master/day3/day3_pt2.py
 def part_2(puzzle):
     forest = list(puzzle.splitlines())
     size = len(forest) # forest is square

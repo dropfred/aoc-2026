@@ -21,6 +21,7 @@
 using namespace std::literals;
 
 #include <iostream>
+#include <iomanip>
 
 namespace
 {
@@ -36,6 +37,7 @@ namespace
 
     auto get_connections(std::string const & puzzle)
     {
+        // TODO: std::set is a bit overkill, maybe a dedicated struct?
         std::map<int, std::set<int>> connections {};
 
         for (auto i_ns: split_string(puzzle))
@@ -68,6 +70,7 @@ namespace
     {
         auto connections {get_connections(puzzle)};
 
+        // Remove borders until one light is left.
         while (connections.size() > 1)
         {
             auto borders = connections
@@ -119,13 +122,14 @@ namespace
             grid[x, y] = i;
         };
 
+        // Place top left corner and one neighbor on the right (first row).
         {
             auto c = std::find_if(connections.begin(), connections.end(), [] (auto & kv) {return kv.second.size() == 2;})->first;
             auto e = *connections[c].begin();
-            place(0, 0, c)
+            place(0, 0, c);
             place(1, 0, e);
         }
-
+        // Continue to fill the first row.
         for (auto x = 2uz; x < size; ++x)
         {
             int p = grid[x - 1, 0];
@@ -133,6 +137,7 @@ namespace
             int n = *std::find_if(ns.begin(), ns.end(), [&connections, &placed] (int n) {return connections[n].size() != 4 && !placed.contains(n);});
             place(x, 0, n);
         }
+        // Fill the rest row by row.
         for (auto y = 1uz; y < size; ++y)
         {
             for (auto x = 0uz; x < size; ++x)
@@ -143,6 +148,26 @@ namespace
                 place(x, y, n);
             }
         }
+
+        // {
+        //     struct {std::size_t x, y;} light_123[3];
+        //     for (auto y = 0uz; y < size; ++y)
+        //     {
+        //         for (auto x = 0uz; x < size; ++x)
+        //         {
+        //             int light = grid[x, y];
+        //             if (light <= 3) {light_123[light - 1].x = x; light_123[light - 1].y = y;}
+        //             std::cout << std::setw(4) << std::setfill('0') << light << ' ';
+                    
+        //         }
+        //         std::cout << '\n';
+        //     }
+        //     std::cout << '\n';
+        //     for (int i = 0; i < 3; ++i)
+        //     {
+        //         std::cout << "light #" << (i + 1) << ": " << light_123[i].x << ',' << light_123[i].y << '\n';
+        //     }
+        // }
 
         return grid[size / 2, size / 2];
     }

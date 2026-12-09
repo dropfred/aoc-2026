@@ -3,13 +3,14 @@
 #include <ranges>
 #include <regex>
 
-using namespace std::literals;
-
+#include <variant>
 #include <vector>
 #include <map>
-#include <variant>
+
+using namespace std::literals;
 
 #include <iostream>
+#include <cassert>
 
 namespace
 {
@@ -39,7 +40,7 @@ namespace
         std::string n1, n2;
     };
 
-    using L = std::variant<A, R, B>;
+    using Loc = std::variant<A, R, B>;
 
     auto parse_locs(std::string const & puzzle)
     {
@@ -47,7 +48,7 @@ namespace
         static std::regex const is_from {R"(([A-Z]+) is ([+-]\d+),([+-]\d+) from ([A-Z]+))"};
         static std::regex const is_between {R"(([A-Z]+) is between ([A-Z]+) and ([A-Z]+))"};
 
-        std::map<std::string, L> locs {};
+        std::map<std::string, Loc> locs {};
 
         for (auto s: split_string(puzzle))
         {
@@ -71,69 +72,152 @@ namespace
         return locs;
     }
 
-    // helper type for the visitor
     template<class... Ts>
-    struct overloads : Ts... {using Ts::operator()...;};
+    struct Visit : Ts... {using Ts::operator ()...;};
 
-    A part_1(std::string const & puzzle)
+    #if 0
+    void find_light(std::map<std::string, Loc> & locs, std::string const & id)
     {
-        auto locs = parse_locs(puzzle);
-
-        struct NL
+        struct Light
         {
-            std::string name;
-            L loc;
+            std::string id;
+            Loc loc;
         };
 
-        std::vector<NL> solve {};
+        std::vector<Light> lights {};
 
-        solve.push_back({"SHOVEL", locs["SHOVEL"]});
+        lights.push_back({id, locs[id]});
 
-        while (not solve.empty())
+        // Assume that queried locs are always satisfied (would create a zero'ed A otherwise).
+        while (not lights.empty())
         {
-            auto & [name, loc] = solve.back();
+            auto & [id, loc] = lights.back();
 
-            const auto visit_b = [&name, &locs, &solve] (B & b)
+            // A's are not expected.
+            const auto visit_a = [] (A &) {throw;};
+        
+            const auto visit_b = [&id, &locs, &lights] (B & b)
             {
+                assert(locs.contains(b.n1) and locs.contains(b.n2));
                 auto n1 = std::get_if<A>(&locs[b.n1]);
                 if (n1 == nullptr)
                 {
-                    solve.push_back({b.n1, locs[b.n1]});
+                    lights.push_back({b.n1, locs[b.n1]});
                     return;
                 }
                 auto n2 = std::get_if<A>(&locs[b.n2]);
                 if (n2 == nullptr)
                 {
-                    solve.push_back({b.n2, locs[b.n2]});
+                    lights.push_back({b.n2, locs[b.n2]});
                     return;
                 }
-                locs[name] = A {(n1->x + n2->x) / 2, (n1->y + n2->y) / 2};
-                solve.pop_back();
+                locs[id] = A {(n1->x + n2->x) / 2, (n1->y + n2->y) / 2};
+                lights.pop_back();
             };
 
-            const auto visit_r = [&name, &locs, &solve] (R & r)
+            const auto visit_r = [&id, &locs, &lights] (R & r)
             {
+                assert(locs.contains(r.from));
                 auto n = std::get_if<A>(&locs[r.from]);
                 if (n == nullptr)
                 {
-                    solve.push_back({r.from, locs[r.from]});
+                    lights.push_back({r.from, locs[r.from]});
                     return;
                 }
-                locs[name] = A {n->x + r.dx, n->y + r.dy};
-                solve.pop_back();
+                locs[id] = A {n->x + r.dx, n->y + r.dy};
+                lights.pop_back();
             };
 
-            const auto visitor = overloads
+            std::visit(Visit {visit_a, visit_b, visit_r}, loc);
+        }
+    }
+#endif
+
+    A part_1(std::string const & puzzle)
+    {
+        auto locs = parse_locs(puzzle);
+
+        struct Light
+        {
+            std::string id;
+            Loc loc;
+        };
+
+        std::vector<Light> lights {};
+
+        lights.push_back({"SHOVEL", locs["SHOVEL"]});
+
+        // Assume that queried locs are always satisfied (would create a zero'ed A otherwise).
+        while (not lights.empty())
+        {
+            auto & [id, loc] = lights.back();
+
+            // A's are not expected.
+            const auto visit_a = [] (A &) {/*throw;*/};
+        
+            const auto visit_b = [&id, &locs, &lights] (B & b)
             {
-                visit_b,
-                visit_r,
-                [&solve] (A & a) {solve.pop_back();}
+                // assert(locs.contains(b.n1) and locs.contains(b.n2));
+                auto n1 = std::get_if<A>(&locs[b.n1]);
+                if (n1 == nullptr)
+                {
+                    lights.push_back({b.n1, locs[b.n1]});
+                    return;
+                }
+                auto n2 = std::get_if<A>(&locs[b.n2]);
+                if (n2 == nullptr)
+                {
+                    lights.push_back({b.n2, locs[b.n2]});
+                    return;
+                }
+                locs[id] = A {(n1->x + n2->x) / 2, (n1->y + n2->y) / 2};
+                lights.pop_back();
             };
 
-            std::visit(visitor, loc);
+            const auto visit_r = [&id, &locs, &lights] (R & r)
+            {
+                assert(locs.contains(r.from));
+                auto n = std::get_if<A>(&locs[r.from]);
+                if (n == nullptr)
+                {
+                    lights.push_back({r.from, locs[r.from]});
+                    return;
+                }
+                locs[id] = A {n->x + r.dx, n->y + r.dy};
+                lights.pop_back();
+            };
+
+            std::visit(Visit {visit_a, visit_b, visit_r}, loc);
         }
 
         return std::get<A>(locs["SHOVEL"]);
+    }
+
+    A part_2(std::string const & puzzle)
+    {
+        // auto locs = parse_locs(puzzle);
+
+        // const auto print = Visit
+        // {
+        //     [] (A & a) {std::cout << "A -> " << a.x << ',' << a.y << '\n';},
+        //     [] (B & b) {std::cout << "B -> " << b.n1 << '/' << b.n2 << '\n';},
+        //     [] (R & r) {std::cout << "R -> " << r.from << '\n';}
+        // };
+
+        // for (auto & [id, loc]: locs)
+        // {
+        //     std::cout << id << ": ";
+        //     std::visit(print, loc);
+        //     std::cout << '\n';
+        // }
+
+        // HF is between WQGKGN and X
+        // find_light(locs, "WQGKGN");
+        // std::visit(print, locs["WQGKGN"]);
+        // std::visit(print, locs["HF"]);
+
+        // return std::get<A>(locs["X"]);
+        return {-1, -1};
     }
 }
 
@@ -142,6 +226,7 @@ int main()
     std::string puzzle {(std::istreambuf_iterator<char>(std::cin)), std::istreambuf_iterator<char>()};
 
     {auto [x, y] = part_1(puzzle); std::cout << "part 1: " << x << ',' << y << '\n';}
+    {auto [x, y] = part_2(puzzle); std::cout << "part 2: " << x << ',' << y << '\n';}
 
     return 0;
 }
