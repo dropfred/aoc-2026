@@ -1,13 +1,3 @@
-// https://www.reddit.com/r/adventofcode/comments/1yek93t/2026_day_6_putting_it_all_together/
-
-// Part 1 is tricky to talk about because if there were no part 2 then you don't need to reconstruct the grid.
-
-// My algo is even simpler than BFS:
-
-//     Scan all lights. Those connected to 2 or 3 other lights are the rounding box, remove them and clear the map of all references to them (like if those lights never existed)
-
-//     repeat until you have only one entry. Left.
-
 #include <string>
 #include <string_view>
 #include <ranges>
@@ -42,7 +32,6 @@ namespace
 
         for (auto i_ns: split_string(puzzle))
         {
-            auto to_view = [] (auto && s) {return std::string_view {s};};
             auto s_to_i = [] (auto && s)
             {
                 int i;
@@ -65,37 +54,13 @@ namespace
         return connections;
     }
 
-    #if 0
-    int part_1(std::string const & puzzle)
-    {
-        auto connections {get_connections(puzzle)};
-
-        // Remove borders until one light is left.
-        while (connections.size() > 1)
-        {
-            auto borders = connections
-                         | std::views::filter([] (auto & kv) {return kv.second.size() < 4;})
-                         | std::views::transform([] (auto & kv) {return kv.first;})
-                         | std::ranges::to<std::set>();
-
-            std::erase_if(connections, [&borders] (auto & kv) {return borders.contains(kv.first);});
-            for (auto & kv: connections)
-            {
-                std::erase_if(kv.second, [&borders] (auto i) {return borders.contains(i);});
-            }
-        }
-
-        return connections.begin()->first;
-    }
-    #endif
-
     template <typename T>
     struct Grid
     {
         std::size_t width, height;
         std::vector<T> buffer;
 
-        Grid(std::size_t width, std::size_t height) : width(width), height(height), buffer(width * height)
+        Grid(std::size_t width, std::size_t height, T value = T {}) : width(width), height(height), buffer(width * height, value)
         {
         }
 
@@ -122,15 +87,14 @@ namespace
             grid[x, y] = i;
         };
 
-        // Place top left corner and one neighbor on the right (first row).
+        // Solve somewhat like an irl puzzle:
+        // First row: pick a corner and place it in the top left.
         {
             auto c = std::find_if(connections.begin(), connections.end(), [] (auto & kv) {return kv.second.size() == 2;})->first;
-            auto e = *connections[c].begin();
             place(0, 0, c);
-            place(1, 0, e);
         }
         // Continue to fill the first row.
-        for (auto x = 2uz; x < size; ++x)
+        for (auto x = 1uz; x < size; ++x)
         {
             int p = grid[x - 1, 0];
             auto & ns = connections[p];
@@ -148,26 +112,6 @@ namespace
                 place(x, y, n);
             }
         }
-
-        // {
-        //     struct {std::size_t x, y;} light_123[3];
-        //     for (auto y = 0uz; y < size; ++y)
-        //     {
-        //         for (auto x = 0uz; x < size; ++x)
-        //         {
-        //             int light = grid[x, y];
-        //             if (light <= 3) {light_123[light - 1].x = x; light_123[light - 1].y = y;}
-        //             std::cout << std::setw(4) << std::setfill('0') << light << ' ';
-                    
-        //         }
-        //         std::cout << '\n';
-        //     }
-        //     std::cout << '\n';
-        //     for (int i = 0; i < 3; ++i)
-        //     {
-        //         std::cout << "light #" << (i + 1) << ": " << light_123[i].x << ',' << light_123[i].y << '\n';
-        //     }
-        // }
 
         return grid[size / 2, size / 2];
     }
