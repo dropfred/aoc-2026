@@ -132,10 +132,6 @@ namespace
                 }
             }
             if (nns.empty()) break;
-            //for (auto n: nns)
-            //{
-            //    nums.insert(n);
-            //}
             nums.insert_range(nns);
         }
 
